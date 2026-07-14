@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polymon – Spielübersicht für Lehrkräfte</title>
+<style>
+  :root{
+    --bg:#12121d;
+    --surface:#1b1c2e;
+    --surface-2:#242640;
+    --ink:#f0eee6;
+    --ink-dim:#a7a6c0;
+    --line:#34365a;
+    --forest:#7cae6f;
+    --cave:#c99a5b;
+    --mountain:#8fa8c9;
+    --arena:#c4657a;
+    --limit:#5fb8b0;
+    --gold:#e0b559;
+    --shadow: 0 1px 0 rgba(0,0,0,0.4);
+  }
+  :root[data-theme="light"]{
+    --bg:#f7f4ec;
+    --surface:#ffffff;
+    --surface-2:#efe9d8;
+    --ink:#232032;
+    --ink-dim:#6b6880;
+    --line:#ddd6c0;
+    --forest:#4f8a45;
+    --cave:#a8763a;
+    --mountain:#5c7ba3;
+    --arena:#a8425a;
+    --limit:#2f8c84;
+    --gold:#a9781f;
+    --shadow: 0 1px 0 rgba(0,0,0,0.06);
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#f7f4ec;
+      --surface:#ffffff;
+      --surface-2:#efe9d8;
+      --ink:#232032;
+      --ink-dim:#6b6880;
+      --line:#ddd6c0;
+      --forest:#4f8a45;
+      --cave:#a8763a;
+      --mountain:#5c7ba3;
+      --arena:#a8425a;
+      --limit:#2f8c84;
+      --gold:#a9781f;
+      --shadow: 0 1px 0 rgba(0,0,0,0.06);
+    }
+  }
+
+  *{ box-sizing:border-box; }
+  body{ margin:0; }
+  .page{
+    background:var(--bg);
+    color:var(--ink);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height:1.5;
+    padding:48px 24px 64px;
+    min-height:100vh;
+  }
+  .wrap{ max-width:880px; margin:0 auto; }
+  h1,h2,h3{
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+    font-weight:600;
+    text-wrap:balance;
+    margin:0;
+  }
+  .eyebrow{
+    font-size:0.72rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    font-weight:600;
+  }
+  h1{ font-size:2.1rem; margin-top:6px; color:var(--ink); }
+  .subtitle{ color:var(--ink-dim); max-width:62ch; margin-top:10px; font-size:1rem; }
+
+  .statbar{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(120px,1fr));
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    margin-top:32px;
+  }
+  .stat{
+    background:var(--surface);
+    padding:16px 14px;
+    text-align:center;
+  }
+  .stat .n{
+    font-family:"SF Mono","Cascadia Code",Consolas,monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:1.6rem;
+    font-weight:600;
+    color:var(--gold);
+  }
+  .stat .l{ font-size:0.74rem; color:var(--ink-dim); margin-top:2px; }
+
+  section{ margin-top:52px; }
+  .section-head{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; }
+  .section-head h2{ font-size:1.3rem; }
+  .section-note{ font-size:0.82rem; color:var(--ink-dim); }
+
+  /* zone path */
+  .zone-path{ display:flex; flex-direction:column; gap:0; }
+  .zone-card{
+    position:relative;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-left:4px solid var(--zc);
+    border-radius:10px;
+    padding:20px 22px;
+    box-shadow:var(--shadow);
+  }
+  .zone-path .zone-card + .zone-card{ margin-top:14px; }
+  .zone-path .zone-card::before{
+    content:"";
+    position:absolute;
+    left:-1px; top:-14px;
+    width:2px; height:14px;
+    background:var(--line);
+  }
+  .zone-path .zone-card:first-child::before{ display:none; }
+
+  .zone-top{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .zone-icon{ font-size:1.8rem; line-height:1; }
+  .zone-name{ font-size:1.2rem; font-family:Georgia,serif; font-weight:600; }
+  .zone-topic{
+    font-size:0.72rem; letter-spacing:0.05em; text-transform:uppercase;
+    color:var(--zc); font-weight:700;
+  }
+  .zone-step{ margin-left:auto; font-size:0.72rem; color:var(--ink-dim); font-family:"SF Mono",Consolas,monospace; }
+
+  .roster{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(220px,1fr));
+    gap:10px;
+    margin-top:16px;
+  }
+  .creature{
+    display:flex; align-items:flex-start; gap:10px;
+    background:var(--surface-2);
+    border-radius:8px;
+    padding:9px 11px;
+  }
+  .creature .em{ font-size:1.3rem; }
+  .creature .cn{ font-weight:600; font-size:0.9rem; }
+  .creature .cf{ font-size:0.78rem; color:var(--ink-dim); margin-top:1px; }
+  .creature .hp{
+    margin-left:auto; align-self:center;
+    font-family:"SF Mono",Consolas,monospace; font-variant-numeric:tabular-nums;
+    font-size:0.76rem; color:var(--ink-dim); white-space:nowrap;
+  }
+
+  .boss-row{
+    display:flex; align-items:center; gap:12px;
+    margin-top:16px; padding-top:14px;
+    border-top:1px dashed var(--line);
+  }
+  .boss-row .em{ font-size:1.6rem; }
+  .boss-tag{
+    font-size:0.68rem; letter-spacing:0.06em; text-transform:uppercase;
+    color:var(--arena); font-weight:700;
+  }
+  .boss-name{ font-weight:600; }
+  .boss-hp{
+    margin-left:auto; font-family:"SF Mono",Consolas,monospace;
+    font-variant-numeric:tabular-nums; color:var(--ink-dim); font-size:0.82rem;
+  }
+  .arena-note{ font-size:0.85rem; color:var(--ink-dim); margin-top:14px; }
+
+  /* starters */
+  .starters{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(240px,1fr));
+    gap:14px;
+  }
+  .starter-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:18px;
+    box-shadow:var(--shadow);
+  }
+  .starter-flavor{ font-size:0.82rem; color:var(--ink-dim); margin-top:6px; margin-bottom:14px; }
+  .track{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .stage{ display:flex; flex-direction:column; align-items:center; gap:4px; flex:1; min-width:60px; }
+  .stage .em{ font-size:1.6rem; }
+  .stage .sn{ font-size:0.72rem; font-weight:600; text-align:center; }
+  .stage .sh{ font-size:0.66rem; color:var(--ink-dim); font-family:"SF Mono",Consolas,monospace; }
+  .track-arrow{ color:var(--line); font-size:1rem; flex:0 0 auto; }
+  .unlock{ font-size:0.66rem; color:var(--ink-dim); text-align:center; margin-top:6px; }
+
+  footer{
+    margin-top:56px;
+    padding-top:20px;
+    border-top:1px solid var(--line);
+    font-size:0.82rem;
+    color:var(--ink-dim);
+  }
+  footer p{ margin:4px 0; }
+  footer strong{ color:var(--ink); }
+
+  /* example questions */
+  .examples{ display:flex; flex-direction:column; gap:14px; }
+  .example-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-left:4px solid var(--ec);
+    border-radius:10px;
+    padding:20px 22px;
+    box-shadow:var(--shadow);
+  }
+  .example-head{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .example-head .em{ font-size:1.3rem; }
+  .example-head .name{ font-weight:600; }
+  .example-head .topic{ font-size:0.72rem; color:var(--ec); text-transform:uppercase; letter-spacing:0.05em; font-weight:700; margin-left:auto; }
+  .example-fn{
+    font-family:"SF Mono","Cascadia Code",Consolas,monospace;
+    background:var(--surface-2);
+    border-radius:6px;
+    padding:9px 12px;
+    font-size:0.92rem;
+    margin-bottom:10px;
+    overflow-x:auto;
+  }
+  .example-q{ font-size:0.98rem; margin-bottom:14px; }
+  .example-opts{ display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:8px; margin-bottom:14px; }
+  .opt{
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:8px 10px;
+    font-size:0.85rem;
+    background:var(--surface-2);
+  }
+  .opt.correct{
+    border-color:var(--ec);
+    background:color-mix(in srgb, var(--ec) 16%, var(--surface-2));
+    font-weight:600;
+  }
+  .opt.correct::before{ content:"✓ "; color:var(--ec); }
+  .example-expl{
+    font-size:0.84rem;
+    color:var(--ink-dim);
+    padding-top:12px;
+    border-top:1px dashed var(--line);
+  }
+  .example-expl strong{ color:var(--ink); font-weight:600; }
+
+  @media (max-width:600px){
+    .page{ padding:32px 16px 48px; }
+    h1{ font-size:1.6rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="wrap">
+
+    <div class="eyebrow">Spielübersicht · Für Lehrkräfte</div>
+    <h1>Polymon – Die Kurven-Liga</h1>
+    <p class="subtitle">Alle Welten, Funktionswesen und Pflichtkämpfe des Lernspiels auf einen Blick – zur fachlichen Vorbereitung, bevor es im Unterricht (Klasse 11, ganzrationale Funktionen) eingesetzt wird.</p>
+
+    <div class="statbar">
+      <div class="stat"><div class="n">4</div><div class="l">Welten</div></div>
+      <div class="stat"><div class="n">9</div><div class="l">wilde Funktionswesen</div></div>
+      <div class="stat"><div class="n">3+1</div><div class="l">Liga-Trainer + Champion</div></div>
+      <div class="stat"><div class="n">3</div><div class="l">Startmonster-Linien</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">Themenbereiche</div></div>
+    </div>
+
+    <p class="subtitle" style="margin-top:20px;"><strong style="color:var(--ink);">Themenmischung:</strong> Jede Welt hat ein Hauptthema, aber in Wild-Kämpfen sind ca. 35&nbsp;% der Fragen aus einem anderen Thema gemischt – darunter auch <em>Stetigkeit &amp; Grenzwertverhalten</em> (stückweise definierte Funktionen), das keine eigene Welt hat, sondern überall mit eingestreut wird. Liga-Kämpfe bleiben themenrein.</p>
+
+    <section>
+      <div class="section-head">
+        <h2>Die vier Welten</h2>
+        <div class="section-note">in Spielreihenfolge</div>
+      </div>
+
+      <div class="zone-path">
+
+        <div class="zone-card" style="--zc:var(--forest)">
+          <div class="zone-top">
+            <div class="zone-icon">🌲</div>
+            <div>
+              <div class="zone-name">Symmetrie-Wald</div>
+              <div class="zone-topic">Globalverhalten &amp; Symmetrie</div>
+            </div>
+            <div class="zone-step">Welt 1 / 4</div>
+          </div>
+          <div class="roster">
+            <div class="creature"><div class="em">🦋</div><div><div class="cn">Symmetrio</div><div class="cf">Liebt perfekte Achsensymmetrie</div></div><div class="hp">55 HP</div></div>
+            <div class="creature"><div class="em">🌲</div><div><div class="cn">Gradulon</div><div class="cf">Je höher der Grad, desto stärker</div></div><div class="hp">60 HP</div></div>
+            <div class="creature"><div class="em">🌀</div><div><div class="cn">Unendlix</div><div class="cf">Verschwindet gerne Richtung Unendlich</div></div><div class="hp">58 HP</div></div>
+          </div>
+          <div class="boss-row">
+            <div class="em">🦉</div>
+            <div><div class="boss-tag">Liga-Trainerin</div><div class="boss-name">Trainerin Achsia</div></div>
+            <div class="boss-hp">150 HP</div>
+          </div>
+        </div>
+
+        <div class="zone-card" style="--zc:var(--cave)">
+          <div class="zone-top">
+            <div class="zone-icon">🪨</div>
+            <div>
+              <div class="zone-name">Nullstellen-Höhlen</div>
+              <div class="zone-topic">Nullstellen &amp; Vielfachheit</div>
+            </div>
+            <div class="zone-step">Welt 2 / 4</div>
+          </div>
+          <div class="roster">
+            <div class="creature"><div class="em">🦇</div><div><div class="cn">Nullos</div><div class="cf">Versteckt sich genau an den Nullstellen</div></div><div class="hp">65 HP</div></div>
+            <div class="creature"><div class="em">🕷️</div><div><div class="cn">Vielfachian</div><div class="cf">Taucht manchmal doppelt oder dreifach auf</div></div><div class="hp">68 HP</div></div>
+            <div class="creature"><div class="em">💎</div><div><div class="cn">Schnittix</div><div class="cf">Schneidet oder berührt – man weiß nie</div></div><div class="hp">66 HP</div></div>
+          </div>
+          <div class="boss-row">
+            <div class="em">🐺</div>
+            <div><div class="boss-tag">Liga-Trainer</div><div class="boss-name">Trainer Nullpunkt</div></div>
+            <div class="boss-hp">170 HP</div>
+          </div>
+        </div>
+
+        <div class="zone-card" style="--zc:var(--mountain)">
+          <div class="zone-top">
+            <div class="zone-icon">🗻</div>
+            <div>
+              <div class="zone-name">Wendepunkt-Gebirge</div>
+              <div class="zone-topic">Extremstellen &amp; Wendepunkte</div>
+            </div>
+            <div class="zone-step">Welt 3 / 4</div>
+          </div>
+          <div class="roster">
+            <div class="creature"><div class="em">🐐</div><div><div class="cn">Extremo</div><div class="cf">Klettert immer bis zum Hoch- oder Tiefpunkt</div></div><div class="hp">75 HP</div></div>
+            <div class="creature"><div class="em">🦅</div><div><div class="cn">Wendix</div><div class="cf">Wechselt plötzlich die Krümmung</div></div><div class="hp">78 HP</div></div>
+            <div class="creature"><div class="em">🪨</div><div><div class="cn">Krümmling</div><div class="cf">Ein Fels, der sich langsam biegt</div></div><div class="hp">76 HP</div></div>
+          </div>
+          <div class="boss-row">
+            <div class="em">🐉</div>
+            <div><div class="boss-tag">Liga-Trainerin</div><div class="boss-name">Trainerin Wendla</div></div>
+            <div class="boss-hp">190 HP</div>
+          </div>
+        </div>
+
+        <div class="zone-card" style="--zc:var(--arena)">
+          <div class="zone-top">
+            <div class="zone-icon">🏟️</div>
+            <div>
+              <div class="zone-name">Kurven-Liga-Arena</div>
+              <div class="zone-topic">Alle drei Themen gemischt</div>
+            </div>
+            <div class="zone-step">Welt 4 / 4</div>
+          </div>
+          <div class="arena-note">Keine wilden Kämpfe – nur der finale Champion-Kampf.</div>
+          <div class="boss-row">
+            <div class="em">👑</div>
+            <div><div class="boss-tag">Champion</div><div class="boss-name">Prof. Dr. Ableitung</div></div>
+            <div class="boss-hp">260 HP</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Startmonster-Linien</h2>
+        <div class="section-note">Entwicklung nach 10 / 25 richtigen Antworten</div>
+      </div>
+      <div class="starters">
+
+        <div class="starter-card">
+          <div class="zone-name" style="font-size:1.05rem;">Linie A</div>
+          <div class="starter-flavor">Wächst gleichmäßig wie eine Gerade. Ruhig und verlässlich.</div>
+          <div class="track">
+            <div class="stage"><div class="em">🟢</div><div class="sn">Linus</div><div class="sh">80 HP</div></div>
+            <div class="track-arrow">→</div>
+            <div class="stage"><div class="em">🍀</div><div class="sn">Lineon</div><div class="sh">110 HP</div></div>
+            <div class="track-arrow">→</div>
+            <div class="stage"><div class="em">🌿</div><div class="sn">Lineomax</div><div class="sh">150 HP</div></div>
+          </div>
+        </div>
+
+        <div class="starter-card">
+          <div class="zone-name" style="font-size:1.05rem;">Linie B</div>
+          <div class="starter-flavor">Formt alles zu Parabeln. Sprunghaft, aber symmetrisch.</div>
+          <div class="track">
+            <div class="stage"><div class="em">🔵</div><div class="sn">Quadu</div><div class="sh">85 HP</div></div>
+            <div class="track-arrow">→</div>
+            <div class="stage"><div class="em">💙</div><div class="sn">Quadraxo</div><div class="sh">115 HP</div></div>
+            <div class="track-arrow">→</div>
+            <div class="stage"><div class="em">🌊</div><div class="sn">Quadrimax</div><div class="sh">155 HP</div></div>
+          </div>
+        </div>
+
+        <div class="starter-card">
+          <div class="zone-name" style="font-size:1.05rem;">Linie C</div>
+          <div class="starter-flavor">Geschwungen wie eine Kubik-Kurve. Unberechenbar und wendig.</div>
+          <div class="track">
+            <div class="stage"><div class="em">🟣</div><div class="sn">Kubu</div><div class="sh">90 HP</div></div>
+            <div class="track-arrow">→</div>
+            <div class="stage"><div class="em">🔮</div><div class="sn">Kubikor</div><div class="sh">120 HP</div></div>
+            <div class="track-arrow">→</div>
+            <div class="stage"><div class="em">🌟</div><div class="sn">Kubimax</div><div class="sh">160 HP</div></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Beispielaufgaben</h2>
+        <div class="section-note">echte, live generierte Fragen – so sieht ein Kampf aus</div>
+      </div>
+      <div class="examples">
+
+        <div class="example-card" style="--ec:var(--forest)">
+          <div class="example-head">
+            <div class="em">🌲</div>
+            <div class="name">Symmetrie-Wald</div>
+            <div class="topic">Globalverhalten &amp; Symmetrie</div>
+          </div>
+          <div class="example-fn">f(x) = &minus;2x³ &minus; 2</div>
+          <div class="example-q">Welche Symmetrieeigenschaft besitzt der Graph von f?</div>
+          <div class="example-opts">
+            <div class="opt">symmetrisch zur x-Achse</div>
+            <div class="opt correct">weder Achsen- noch Punktsymmetrie</div>
+            <div class="opt">punktsymmetrisch zum Ursprung</div>
+            <div class="opt">achsensymmetrisch zur y-Achse</div>
+          </div>
+          <div class="example-expl"><strong>Erklärung:</strong> Es sind sowohl gerade (Exponent 0) als auch ungerade (Exponent 3) Exponenten vorhanden → keine Symmetrie zu Achse oder Ursprung.</div>
+        </div>
+
+        <div class="example-card" style="--ec:var(--cave)">
+          <div class="example-head">
+            <div class="em">🪨</div>
+            <div class="name">Nullstellen-Höhlen</div>
+            <div class="topic">Nullstellen &amp; Vielfachheit</div>
+          </div>
+          <div class="example-fn">f(x) = (x&minus;3)(x+1)(x+2)</div>
+          <div class="example-q">Welche x-Werte sind Nullstellen von f?</div>
+          <div class="example-opts">
+            <div class="opt">x = &minus;3, 1, 2</div>
+            <div class="opt">x = &minus;1, 0, 4</div>
+            <div class="opt correct">x = &minus;2, &minus;1, 3</div>
+            <div class="opt">x = &minus;3, &minus;2, &minus;1</div>
+          </div>
+          <div class="example-expl"><strong>Erklärung:</strong> Nullstellen liest man direkt aus den Faktoren (x&minus;r) ab: r = &minus;2, &minus;1, 3.</div>
+        </div>
+
+        <div class="example-card" style="--ec:var(--mountain)">
+          <div class="example-head">
+            <div class="em">🗻</div>
+            <div class="name">Wendepunkt-Gebirge</div>
+            <div class="topic">Extremstellen &amp; Wendepunkte</div>
+          </div>
+          <div class="example-fn">f(x) = x³ &minus; 3x² &minus; 9x + 1</div>
+          <div class="example-q">Welche Art von Extrempunkt liegt bei x = &minus;1 vor?</div>
+          <div class="example-opts">
+            <div class="opt">Tiefpunkt (lokales Minimum)</div>
+            <div class="opt">Sattelpunkt</div>
+            <div class="opt">Wendepunkt</div>
+            <div class="opt correct">Hochpunkt (lokales Maximum)</div>
+          </div>
+          <div class="example-expl"><strong>Erklärung:</strong> f'(x) = 3x² &minus; 6x &minus; 9 = 3(x&minus;3)(x+1). Bei x=&minus;1 wechselt das Vorzeichen von f' so, dass ein Hochpunkt vorliegt.</div>
+        </div>
+
+        <div class="example-card" style="--ec:var(--limit)">
+          <div class="example-head">
+            <div class="em">🧩</div>
+            <div class="name">Stetigkeit &amp; Grenzwertverhalten</div>
+            <div class="topic">gemischt in allen Welten</div>
+          </div>
+          <div class="example-fn">f(x) = { x,  für x &lt; &minus;2<br>&nbsp;&nbsp;&nbsp;&nbsp;&minus;2x,  für x &ge; &minus;2</div>
+          <div class="example-q">Ist f an der Stelle x = &minus;2 stetig?</div>
+          <div class="example-opts">
+            <div class="opt correct">Nein, nicht stetig (Sprungstelle)</div>
+            <div class="opt">Ja, stetig (Grenzwerte stimmen überein)</div>
+            <div class="opt">Nur linksseitig stetig</div>
+            <div class="opt">Nicht bestimmbar ohne Ableitung</div>
+          </div>
+          <div class="example-expl"><strong>Erklärung:</strong> Linksseitiger Grenzwert: g(&minus;2) = &minus;2. Rechtsseitiger Grenzwert: h(&minus;2) = 4. Die Werte unterscheiden sich → f hat bei x=&minus;2 eine Sprungstelle.</div>
+        </div>
+
+      </div>
+    </section>
+
+    <footer>
+      <p><strong>Zufallskämpfe:</strong> ~18 % Chance pro Schritt auf einem Gras-Feld, mit kurzer Pause danach – häufig genug, um regelmäßig zu üben, ohne bei jedem zweiten Schritt zu unterbrechen.</p>
+      <p><strong>Fangen &amp; Dex:</strong> Alle 9 wilden Funktionswesen können nach einem Sieg gefangen und später als aktiver Kampfpartner eingesetzt werden.</p>
+      <p><strong>Technik:</strong> Eine einzelne HTML-Datei, läuft offline im Browser, Fortschritt wird lokal gespeichert – kein Server, keine Installation nötig.</p>
+    </footer>
+
+  </div>
+</div>
+</body>
+</html>
