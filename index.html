@@ -288,8 +288,7 @@ function shuffle(arr){
   for(let i=a.length-1;i>0;i--){ const j=randInt(0,i); [a[i],a[j]]=[a[j],a[i]]; }
   return a;
 }
-const SUP={2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸'};
-function supExp(n){ return SUP[n] || ('^'+n); }
+function supExp(n){ return `<sup>${n}</sup>`; }
 
 function formatPoly(coeffObj){
   const exps=Object.keys(coeffObj).map(Number).filter(e=>coeffObj[e]!==0).sort((a,b)=>b-a);
@@ -588,21 +587,30 @@ function evalPieceDeriv(coeffs,x){
   for(const e in coeffs){ const exp=Number(e); if(exp>=1) v+=exp*coeffs[e]*Math.pow(x,exp-1); }
   return v;
 }
-// baut ein Teilstück vom Grad deg; kann optional Funktionswert und/oder Ableitung an x=a festlegen
+// "Form" eines Teilstücks = alle Koeffizienten außer dem konstanten Term (für Eindeutigkeits-Check)
+function pieceShapeKey(coeffs){
+  return Object.keys(coeffs).filter(k=>k!=='0').sort().map(k=>k+':'+coeffs[k]).join(',');
+}
+// baut ein Teilstück vom Grad deg; kann optional Funktionswert und/oder Ableitung an x=a festlegen,
+// und optional eine "verbotene Form" (damit zwei Teilstücke nie identisch aussehen)
 function buildPiece(deg, a, opts){
   opts = opts || {};
-  const coeffs={};
-  coeffs[deg]=choice([-2,-1,1,2]);
-  if(deg===2){
-    if(opts.forceDerivative!==undefined && opts.forceDerivative!==null){
-      coeffs[1]=opts.forceDerivative - 2*coeffs[2]*a;
+  let coeffs;
+  for(let attempt=0; attempt<8; attempt++){
+    coeffs={};
+    coeffs[deg]=choice([-2,-1,1,2]);
+    if(deg===2){
+      if(opts.forceDerivative!==undefined && opts.forceDerivative!==null){
+        coeffs[1]=opts.forceDerivative - 2*coeffs[2]*a;
+      } else {
+        coeffs[1] = Math.random()<0.7 ? choice([-2,-1,1,2]) : 0;
+      }
     } else {
-      coeffs[1] = Math.random()<0.7 ? choice([-2,-1,1,2]) : 0;
+      if(opts.forceDerivative!==undefined && opts.forceDerivative!==null){
+        coeffs[1]=opts.forceDerivative;
+      }
     }
-  } else {
-    if(opts.forceDerivative!==undefined && opts.forceDerivative!==null){
-      coeffs[1]=opts.forceDerivative;
-    }
+    if(!opts.avoidShapeKey || pieceShapeKey(coeffs)!==opts.avoidShapeKey) break;
   }
   if(opts.forceValue!==undefined && opts.forceValue!==null){
     const partial=evalPiece({...coeffs, 0:0}, a);
@@ -623,16 +631,17 @@ function genContinuityQuestion(tier){
   const gAtA=evalPiece(gCoeffs,a);
   const gDerivAtA=evalPieceDeriv(gCoeffs,a);
 
+  const gShapeKey=pieceShapeKey(gCoeffs);
   const scenario=choice(['jump','kink','smooth']);
   let hCoeffs;
   if(scenario==='jump'){
-    hCoeffs=buildPiece(degH, a, {});
+    hCoeffs=buildPiece(degH, a, {avoidShapeKey:gShapeKey});
     if(evalPiece(hCoeffs,a)===gAtA) hCoeffs[0]+=1;
   } else if(scenario==='kink'){
     const derivOffset=choice([1,-1,2,-2,3,-3]);
-    hCoeffs=buildPiece(degH, a, {forceValue:gAtA, forceDerivative:gDerivAtA+derivOffset});
+    hCoeffs=buildPiece(degH, a, {forceValue:gAtA, forceDerivative:gDerivAtA+derivOffset, avoidShapeKey:gShapeKey});
   } else {
-    hCoeffs=buildPiece(degH, a, {forceValue:gAtA, forceDerivative:gDerivAtA});
+    hCoeffs=buildPiece(degH, a, {forceValue:gAtA, forceDerivative:gDerivAtA, avoidShapeKey:gShapeKey});
   }
   const hAtA=evalPiece(hCoeffs,a);
   const hDerivAtA=evalPieceDeriv(hCoeffs,a);
@@ -804,7 +813,7 @@ const ZONES=[
     intro:'Die Kurven-Liga-Arena. Nur der Champion steht dir noch im Weg!'
   }
 ];
-const ENCOUNTER_CHANCE=0.2;
+const ENCOUNTER_CHANCE=0.33;
 const ENCOUNTER_COOLDOWN=2;
 const ENCOUNTER_GRACE_STEPS=3;
 let stepsSinceEncounter=ENCOUNTER_COOLDOWN-ENCOUNTER_GRACE_STEPS-1;
@@ -854,6 +863,7 @@ function el(tag, opts={}, children=[]){
   if(opts.class) e.className=opts.class;
   if(opts.id) e.id=opts.id;
   if(opts.text!==undefined) e.textContent=opts.text;
+  if(opts.html!==undefined) e.innerHTML=opts.html;
   if(opts.onclick) e.onclick=opts.onclick;
   if(opts.disabled) e.disabled=true;
   if(opts.style) e.setAttribute('style', opts.style);
@@ -1160,7 +1170,7 @@ function renderBattle(){
 
   const q=battleState.currentQuestion;
   const qbox=el('div',{id:'question-box'});
-  q.prompt.split('\n').forEach(line=>qbox.appendChild(el('div',{text:line})));
+  q.prompt.split('\n').forEach(line=>qbox.appendChild(el('div',{html:line})));
   app.appendChild(qbox);
 
   const answers=el('div',{id:'answers'});
@@ -1171,7 +1181,7 @@ function renderBattle(){
   });
   app.appendChild(answers);
 
-  app.appendChild(el('div',{id:'battle-log', text:battleLogText||''}));
+  app.appendChild(el('div',{id:'battle-log', html:battleLogText||''}));
 }
 
 let battleLogText='';
@@ -1252,7 +1262,7 @@ function handleAnswer(idx){
 
   updateHpBars();
   const logEl=document.getElementById('battle-log');
-  if(logEl) logEl.textContent=battleLogText;
+  if(logEl) logEl.innerHTML=battleLogText;
 
   const enemyEmojiEl=document.getElementById('enemy-emoji');
   const playerEmojiEl=document.getElementById('player-emoji');
